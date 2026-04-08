@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Artist's Path</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useMemo, useRef, useCallback } = React;
+
+const QUIZ_QUESTIONS = [
+  {
+    id: "proportions", title: "Proportions & Drawing",
+    question: "When you sketch a landscape or flower, how confident are you in getting the sizes and placement right?",
+    options: [
+      { label: "I struggle a lot — things end up lopsided or wrong-sized", value: 1 },
+      { label: "I can get close but it takes many tries", value: 2 },
+      { label: "I'm decent but complex scenes trip me up", value: 3 },
+      { label: "I feel confident with most subjects", value: 4 },
+    ],
+  },
+  {
+    id: "values", title: "Light & Dark (Values)",
+    question: "When you look at a reference photo, can you identify where the lightest lights and darkest darks go?",
+    options: [
+      { label: "I don't really think about it — I just color/shade as I go", value: 1 },
+      { label: "I see it but can't translate it onto paper/canvas", value: 2 },
+      { label: "I can do simple scenes but lose track in complex ones", value: 3 },
+      { label: "I can map values pretty accurately", value: 4 },
+    ],
+  },
+  {
+    id: "color", title: "Color Mixing & Temperature",
+    question: "How comfortable are you mixing colors and understanding warm vs. cool?",
+    options: [
+      { label: "I grab colors randomly and hope for the best", value: 1 },
+      { label: "I know primary mixing but my colors often turn muddy", value: 2 },
+      { label: "I can mix most colors but struggle with subtle shifts", value: 3 },
+      { label: "I feel confident mixing and adjusting color temperature", value: 4 },
+    ],
+  },
+  {
+    id: "composition", title: "Composition & Layout",
+    question: "How do you decide where to place things in your painting or drawing?",
+    options: [
+      { label: "I just start in the middle and wing it", value: 1 },
+      { label: "I know 'rule of thirds' but don't use it consistently", value: 2 },
+      { label: "I plan compositions but they still feel off sometimes", value: 3 },
+      { label: "I confidently arrange elements for visual impact", value: 4 },
+    ],
+  },
+  {
+    id: "mediums", title: "Medium Comfort",
+    question: "Which medium do you feel LEAST comfortable with?",
+    options: [
+      { label: "Acrylic paint", value: "acrylic" },
+      { label: "Watercolor", value: "watercolor" },
+      { label: "Pastel pencil", value: "pastel" },
+      { label: "Charcoal / Graphite pencil", value: "charcoal" },
+    ],
+  },
+  {
+    id: "style", title: "Style Direction",
+    question: "Which style goal excites you most right now?",
+    options: [
+      { label: "Soft, dreamy, atmospheric — like Monet", value: "monet" },
+      { label: "Bold, zoomed-in, dramatic — like O'Keeffe", value: "okeeffe" },
+      { label: "Expressive, textured, emotional — like Van Gogh", value: "vangogh" },
+      { label: "Clean, semi-realistic rendering", value: "realistic" },
+    ],
+  },
+];
+
+const SESSIONS = [
+  {
+    id:"f1",title:"The Pencil-Measure Method",subtitle:"Never guess proportions again",
+    category:"foundation",mediums:["charcoal","graphite"],difficulty:1,timeEstimate:20,
+    skillAreas:["proportions"],prereq:null,styleTag:null,
+    whyItMatters:"This is the #1 technique professional artists use to get proportions right. It replaces guessing with a system.",
+    steps:["Grab a simple reference photo of a single flower — a daisy or tulip works great.","Hold your pencil at arm's length, close one eye. Align the pencil tip with the top of the flower.","Slide your thumb down to mark the bottom of the flower head. That's your UNIT — one flower-head width.","Now count: how many 'flower-heads' tall is the stem? Write that number down.","On your paper, draw a light line for the flower head size. Then use that same measurement to mark the stem length.","Sketch the basic shapes — circle for the flower, line for stem. Don't add details yet.","Compare to your reference. The proportions should be closer than anything you've freehanded before."],
+    goodEnough:"Your flower head-to-stem ratio is within eyeball range of the reference. That's it. You're done.",
+    permissionSlip:"The sketch will look like a lollipop. That's literally the point. This is about measuring, not beauty.",
+    visualType:"proportion",
+  },
+  {
+    id:"f2",title:"Envelope Drawing",subtitle:"See the big shape before the details",
+    category:"foundation",mediums:["charcoal","graphite","pastel"],difficulty:1,timeEstimate:25,
+    skillAreas:["proportions"],prereq:null,styleTag:null,
+    whyItMatters:"Your brain wants to draw petals and leaves first. Envelope drawing trains you to see the WHOLE shape, which fixes 80% of proportion errors.",
+    steps:["Choose a reference photo of a bush, tree, or flower arrangement — something with irregular edges.","DON'T draw the plant. Instead, draw the simplest geometric shape that contains it. A triangle? An oval? A rectangle?","That's your envelope. Now divide it — is the top half denser? Is the left side wider?","Draw light lines dividing the envelope into rough quadrants.","Now start placing the major masses INSIDE your envelope. Big clumps of leaves, main flower heads.","Only after the big shapes feel right do you add any detail. And even then — stop at medium detail."],
+    goodEnough:"Your big shape matches the reference's big shape. Interior details are rough. Perfect.",
+    permissionSlip:"This should look like a kindergartner's geometry homework. If it looks 'artistic,' you skipped ahead.",
+    visualType:"envelope",
+  },
+  {
+    id:"f3",title:"5-Value Thumbnail Studies",subtitle:"The secret weapon for placing lights and darks",
+    category:"foundation",mediums:["charcoal","graphite"],difficulty:1,timeEstimate:15,
+    skillAreas:["values"],prereq:null,styleTag:null,
+    whyItMatters:"Most paintings fail because values are wrong, not because colors are wrong. This exercise trains your eye to see in 5 values.",
+    steps:["Draw 5 small rectangles (2x3 inches each) on your paper. These are your thumbnails.","Pick a landscape reference photo. Squint at it hard — you should see only 3-5 distinct zones of light and dark.","Label your values: 1 = white, 2 = light gray, 3 = mid gray, 4 = dark gray, 5 = black.","In your first thumbnail, fill in ONLY the darkest darks (value 5). Usually deep shadows, tree trunks.","In thumbnail 2, add value 4 — the next-darkest areas. Shadow sides of hills, darker foliage.","Continue until thumbnail 5 has all 5 values filled in. The whole thing should take under 15 minutes.","Compare thumbnail 5 to your reference. Squint at both. The value pattern should match."],
+    goodEnough:"When you squint at your thumbnail and the reference, the dark/light pattern is similar. Done.",
+    permissionSlip:"These are 2 inches wide. They cannot be precious. They're supposed to be rough.",
+    visualType:"values",
+  },
+  {
+    id:"f4",title:"Notan: The 2-Value Study",subtitle:"Simplify everything to just light and shadow",
+    category:"foundation",mediums:["charcoal","graphite"],difficulty:1,timeEstimate:10,
+    skillAreas:["values","composition"],prereq:null,styleTag:null,
+    whyItMatters:"Notan strips a scene to its essence — just light shapes and dark shapes. If your notan reads well, your painting will too.",
+    steps:["Get a black marker and white paper. That's it. No pencil, no eraser, no gray.","Pick a landscape reference. Squint until you see only LIGHT areas and DARK areas.","Draw a small rectangle (3x4 inches). This is your frame.","Fill in every dark area with solid black. Leave every light area white. No in-between.","Step back. Do the black and white shapes make an interesting pattern? Are they balanced but not symmetrical?","Do 3-4 of these with different references. Each one should take 2-3 minutes max."],
+    goodEnough:"You can identify which areas are light vs dark in your reference. The shapes look intentional.",
+    permissionSlip:"This is literally a marker on paper. It CAN'T be detailed. That's the whole exercise.",
+    visualType:"notan",
+  },
+  {
+    id:"f5",title:"Composition Frameworks",subtitle:"Place elements with purpose, not hope",
+    category:"foundation",mediums:["charcoal","graphite","pastel"],difficulty:1,timeEstimate:20,
+    skillAreas:["composition"],prereq:null,styleTag:null,
+    whyItMatters:"Good composition is why some paintings pull your eye in and others feel 'meh.' These are learnable formulas, not talent.",
+    steps:["Draw 6 small rectangles on your paper (2x3 inches each).","Rectangle 1: Draw a rule-of-thirds grid. Place a dot where lines intersect — these are your power spots.","Rectangle 2: Draw an 'L-shape' composition — dark mass along the bottom and one side, open space the rest.","Rectangle 3: Draw a 'leading line' — a path or river that starts at a bottom corner and leads to a focal point.","Rectangle 4: Draw a 'frame within a frame' — tree branches or an archway framing a distant scene.","Rectangle 5: Draw an 'S-curve' — a winding road creating an S through the scene.","Rectangle 6: Pick a landscape reference and identify WHICH of these compositions it uses. Sketch it."],
+    goodEnough:"You can identify at least 3 composition types in reference photos. Your sketches show the concept.",
+    permissionSlip:"These are diagrams, not art. Stick figures and arrows are totally fine.",
+    visualType:"composition",
+  },
+  {
+    id:"f6",title:"Color Temperature Basics",subtitle:"Why your shadows look flat and how to fix it",
+    category:"foundation",mediums:["acrylic","watercolor","pastel"],difficulty:2,timeEstimate:25,
+    skillAreas:["color"],prereq:"f3",styleTag:null,
+    whyItMatters:"If your sunlit areas and shadow areas are the same temperature, your painting looks flat. Warm light = cool shadows. That one rule changes everything.",
+    steps:["Mix (or select) 6 colors: a warm red, a cool red, a warm blue, a cool blue, a warm yellow, a cool yellow.","Paint swatches of each and label them. Warm colors lean toward orange/yellow. Cool colors lean toward blue/green.","Paint a simple circle (like a ball). Light source is top-right.","The lit side gets WARM colors (warm yellow highlight, warm red midtone).","The shadow side gets COOL colors (cool blue shadow, cool red reflected light at bottom edge).","Don't blend smoothly — let the temperature shift be visible. That's what makes it glow."],
+    goodEnough:"Your lit side looks warmer than your shadow side. The sphere looks more 3D than a flat circle.",
+    permissionSlip:"It's a circle. It's not going in a gallery. Let it be weird.",
+    visualType:"temperature",
+  },
+  {
+    id:"f7",title:"Atmospheric Perspective",subtitle:"Make distant things actually look distant",
+    category:"foundation",mediums:["watercolor","acrylic","pastel"],difficulty:2,timeEstimate:25,
+    skillAreas:["values","color"],prereq:"f6",styleTag:null,
+    whyItMatters:"This is the cheat code for landscape depth. Distant objects are lighter, bluer, and less detailed.",
+    steps:["Divide your paper/canvas into 3 horizontal bands: foreground (bottom), midground (middle), background (top).","Background: Use the palest, coolest colors. Almost no detail — soft edges, muted tones.","Midground: Slightly more saturated, slightly more detail. Medium value range.","Foreground: Strongest darks, warmest colors, sharpest details, most contrast.","Paint a simple 3-layer landscape using this rule. Even basic shapes will look spatial.","Squint at your result. If the layers feel like they're at different distances, you nailed it."],
+    goodEnough:"There's a visible shift from light/cool in back to dark/warm in front. That's the whole skill.",
+    permissionSlip:"Three blurry stripes of color with a bush in front IS a landscape. Monet literally did this.",
+    visualType:"atmosphere",
+  },
+  {
+    id:"m1",title:"Charcoal: Subtractive Drawing",subtitle:"Draw with an eraser, not a pencil",
+    category:"medium",mediums:["charcoal"],difficulty:1,timeEstimate:20,
+    skillAreas:["values"],prereq:"f3",styleTag:null,
+    whyItMatters:"Instead of building up darks, you cover the page in charcoal and ERASE the lights out. Faster, more forgiving, teaches you to see light shapes.",
+    steps:["Cover your entire page with a medium layer of charcoal. Use the side of the stick and blend with a paper towel.","You now have a mid-tone ground. Everything starts as medium gray.","Look at your landscape reference. Where are the LIGHTEST areas? Sky? Sunlit field?","Use a kneaded eraser to LIFT those light areas out. Pull the charcoal off the page.","Now go back in with charcoal and darken your darkest darks — tree trunks, deep shadows.","You're working in 3 values: the light you erased, the mid-tone ground, and the dark you added.","Refine edges. Some should be soft (background), some sharp (foreground objects)."],
+    goodEnough:"You have visible light, medium, and dark areas. The landscape is recognizable. Stop.",
+    permissionSlip:"Charcoal is SUPPOSED to be messy. If your hands are clean, you're doing it wrong.",
+    visualType:"charcoal",
+  },
+  {
+    id:"m2",title:"Graphite: Controlled Hatching",subtitle:"Build form with directional lines",
+    category:"medium",mediums:["charcoal","graphite"],difficulty:2,timeEstimate:25,
+    skillAreas:["values","proportions"],prereq:"f1",styleTag:null,
+    whyItMatters:"Hatching lets you build value gradually and follow the form of objects. Foundation of pencil rendering for semi-realistic work.",
+    steps:["Practice 4 hatching types on scrap paper: parallel lines, crosshatch, contour hatching (lines follow curves), stippling (dots).","For each type, create a gradient strip — light pressure on left, increasing to heavy on right.","Choose a simple flower reference. Sketch the outline lightly.","For rounded petals: use contour hatching — lines that curve WITH the petal surface.","For flat leaves: use parallel hatching at the angle of the leaf.","Build value slowly. Light areas = few lines, far apart. Dark areas = dense, overlapping lines.","Don't smudge/blend. The line quality IS the technique."],
+    goodEnough:"You have directional hatching that follows form. Light areas have less hatching than dark. Done.",
+    permissionSlip:"Your lines will be wobbly. Pro artists' lines are wobbly too — they just commit to them.",
+    visualType:"hatching",
+  },
+  {
+    id:"m3",title:"Watercolor: Wet-on-Wet Magic",subtitle:"Let the water do the work",
+    category:"medium",mediums:["watercolor"],difficulty:1,timeEstimate:20,
+    skillAreas:["color"],prereq:null,styleTag:"monet",
+    whyItMatters:"Wet-on-wet is how you get those gorgeous, dreamy backgrounds. The paint moves FOR you — you just guide it.",
+    steps:["Tape your paper down on all 4 sides (prevents buckling). Use painter's tape.","With a large brush, wet the ENTIRE paper with clean water. It should be shiny but no puddles.","Load your brush with a pale, warm sky color (diluted yellow ochre or pale orange).","Touch the brush to the top of the wet paper. Watch the color spread and bloom. Don't overwork it.","While still wet, add a cool blue above the warm color. Let them meet and mingle naturally.","At the bottom, add a green wash for the ground. Let it bleed into the sky slightly — that's atmosphere.","STOP. Walk away. Let it dry completely. Do not touch it."],
+    goodEnough:"You have a soft gradient that suggests sky and ground. Colors blended on their own. Beautiful.",
+    permissionSlip:"Watercolor is 50% controlled accident. If it looks wild, that IS the medium working correctly.",
+    visualType:"watercolor",
+  },
+  {
+    id:"m4",title:"Watercolor: Layered Glazing",subtitle:"Build depth through transparent layers",
+    category:"medium",mediums:["watercolor"],difficulty:2,timeEstimate:30,
+    skillAreas:["values","color"],prereq:"m3",styleTag:null,
+    whyItMatters:"Glazing is how you build rich, luminous darks without making mud. Each layer deepens the value while light glows through from the white paper.",
+    steps:["Start with your wet-on-wet background from the previous session (or make a new one). Let it dry COMPLETELY.","Mix a slightly darker, slightly cooler version of your midground color.","Paint the midground shapes — distant trees, hills — in a single flat wash. Don't go back over wet areas.","Wait for full dryness. Touch the paper — if it's cool, it's still wet. Be patient.","Layer 3: Paint foreground elements darker and warmer. Each layer should be fully dry before the next.","Final layer: Add your darkest accents — tree trunks, deep shadows. Small brushwork.","The white paper glowing through all those layers creates natural luminosity."],
+    goodEnough:"You have at least 3 visible layers with increasing darkness. No mud. Layers are distinct.",
+    permissionSlip:"If a layer bled because it wasn't dry — that's data, not failure. Now you know what 'dry enough' means.",
+    visualType:"glazing",
+  },
+  {
+    id:"m5",title:"Acrylic: Block-In Method",subtitle:"Cover the canvas fast and refine from there",
+    category:"medium",mediums:["acrylic"],difficulty:1,timeEstimate:25,
+    skillAreas:["values","color","composition"],prereq:"f3",styleTag:null,
+    whyItMatters:"The blank white canvas is your enemy — it makes every color look wrong. Block-in kills the white in 5 minutes.",
+    steps:["Choose a landscape reference. Identify 4-5 major color zones (sky, distant hills, field, shadows).","Mix approximate colors for each zone. They don't need to be exact — just in the right family.","Using a big brush, cover the entire canvas. Sky zone gets sky color, ground gets ground color. Fast and loose.","The canvas should be 100% covered in under 5 minutes. No white showing. Thin paint is fine.","Step back. Squint. Does the overall color pattern resemble your reference?","Now you can refine — but you're working ON something, not staring at scary white."],
+    goodEnough:"Every square inch of canvas has paint on it. The color zones roughly match your reference. Victory.",
+    permissionSlip:"This SHOULD look like a blurry photo. You're building the foundation, not the finished painting.",
+    visualType:"blockin",
+  },
+  {
+    id:"m6",title:"Acrylic: Impasto Texture",subtitle:"Paint thick, paint bold, paint like Van Gogh",
+    category:"medium",mediums:["acrylic"],difficulty:2,timeEstimate:30,
+    skillAreas:["color"],prereq:"m5",styleTag:"vangogh",
+    whyItMatters:"Thick paint catches real light and creates physical depth. This is the technique behind Van Gogh's swirling skies.",
+    steps:["Use paint straight from the tube — NO water, NO medium. You want it thick like frosting.","Start with your block-in underneath (or do a quick one now).","Load your brush heavily. Lay down strokes and DON'T go back over them. Each stroke stays visible.","In the sky: use curved, directional strokes. Follow the movement of clouds.","In foliage: use short, choppy dabs of different greens. Vary the direction.","For highlights: add thick dabs of pure light color on top. Don't blend them in.","Try a palette knife for even thicker application — scrape and push the paint."],
+    goodEnough:"You can see individual brush strokes. The paint has visible physical texture. That's the goal.",
+    permissionSlip:"If it feels like you're 'wasting paint' — that's the perfectionist talking. This technique REQUIRES thick paint.",
+    visualType:"impasto",
+  },
+  {
+    id:"m7",title:"Pastel Pencil: Layering & Blending",subtitle:"Soft transitions with precise control",
+    category:"medium",mediums:["pastel"],difficulty:2,timeEstimate:25,
+    skillAreas:["values","color"],prereq:null,styleTag:null,
+    whyItMatters:"Pastel pencils give you the soft, painterly look of soft pastels with the control of a pencil. Perfect for detailed florals.",
+    steps:["Start with a mid-tone tinted paper if you have it (gray, tan, or light blue). White paper works too.","Lay down your lightest color first using light pressure. Side of the pencil tip for broad coverage.","Add your second color on top. Use gentle, consistent pressure. Don't dig in.","Blend where the colors meet using a tortillon, blending stump, or your fingertip.","Add darker values on top of the blend. Pastel layers best: light to dark.","For sharp details: use a well-sharpened pencil point LAST, on top of blended areas.","Fix mistakes with a kneaded eraser — dab, don't rub. It lifts pigment gently."],
+    goodEnough:"You have smooth transitions between at least 2 colors. Some blended areas, some visible texture. Nice.",
+    permissionSlip:"Pastel gets everywhere. Your paper will have smudges. This is the medium, not a mistake.",
+    visualType:"pastel",
+  },
+  {
+    id:"s1",title:"Simple Landscape: Sky Meets Ground",subtitle:"Your first complete landscape in any medium",
+    category:"subject",mediums:["acrylic","watercolor","pastel","charcoal"],difficulty:1,timeEstimate:30,
+    skillAreas:["values","composition","color"],prereq:"f5",styleTag:null,
+    whyItMatters:"A landscape is just sky + ground + one focal point. Starting simple prevents overwhelm.",
+    steps:["Choose your medium. Sketch a horizon line — place it at 1/3 from top (more sky) or 1/3 from bottom (more ground).","NOT in the middle. Off-center horizons are instantly more dynamic.","Paint/draw the sky first. Lighter at the horizon, slightly deeper at the top.","Paint/draw the ground. Cooler and lighter near the horizon, warmer and darker in the foreground.","Add ONE focal element: a single tree, a barn, a path. Place it on a rule-of-thirds intersection.","Add a cast shadow from your focal element. This instantly grounds it in the scene.","Squint at the whole thing. Adjust the darkest dark and lightest light if needed. Stop."],
+    goodEnough:"You have sky, ground, one focal point, and it reads as a landscape. You made a painting. Done!",
+    permissionSlip:"Simple does not mean bad. Monet's most famous works are just water, sky, and a bridge.",
+    visualType:"landscape",
+  },
+  {
+    id:"s2",title:"Trees & Foliage: Shape Language",subtitle:"Stop drawing every leaf — see the masses",
+    category:"subject",mediums:["acrylic","watercolor","pastel","charcoal"],difficulty:2,timeEstimate:25,
+    skillAreas:["proportions","values"],prereq:"f2",styleTag:null,
+    whyItMatters:"Beginners draw individual leaves. Intermediate artists see trees as 3D MASSES of light and shadow.",
+    steps:["Find a reference photo of a single tree with clear sunlight on it.","DON'T draw leaves. Draw the silhouette — the overall outer shape of the canopy.","Now divide the canopy into 2-3 major masses: the sunlit top/side, the shadow mass underneath, and sky holes.","Block in the shadow mass first — it's one big, connected dark shape.","Add the lit mass on top — lighter value, warmer color. Don't blend into the shadow yet.","Now add sky holes — small gaps where sky peeks through. These make the tree look airy, not solid.","Last: add a few leaf suggestions at the EDGES only. The interior stays as masses."],
+    goodEnough:"Your tree has a clear light side and shadow side with a few sky holes. It looks 3D.",
+    permissionSlip:"If it looks like a green cloud on a stick — that's closer to correct than drawing every leaf.",
+    visualType:"foliage",
+  },
+  {
+    id:"s3",title:"Flowers Close-Up: The O'Keeffe Method",subtitle:"Zoom in until the flower becomes abstract",
+    category:"subject",mediums:["acrylic","watercolor","pastel"],difficulty:2,timeEstimate:35,
+    skillAreas:["proportions","color","composition"],prereq:"f6",styleTag:"okeeffe",
+    whyItMatters:"O'Keeffe's genius was zooming in so close that a flower becomes a landscape of color and form. This removes the pressure of 'drawing a flower correctly.'",
+    steps:["Choose a flower photo. Now crop it mentally — zoom in until you see only 2-3 petals filling the entire frame.","Sketch the curves of the petals as big, flowing lines that go edge-to-edge on your paper.","Identify the color gradients: where does each petal shift from light to dark? From warm to cool?","Block in the darkest areas first — the deep center of the flower, spaces between petals.","Layer lighter colors over the petals. Follow the curves with your brush/pencil strokes.","Push the color — make it more saturated than the photo. O'Keeffe exaggerated color. You should too.","Soft-focus the edges. O'Keeffe's petals fade into each other. No hard outlines."],
+    goodEnough:"Big, flowing shapes fill the page. Colors are rich. You can tell it's flower-inspired. Beautiful.",
+    permissionSlip:"It doesn't need to look like a photograph. O'Keeffe's flowers barely look like flowers — and they're in museums.",
+    visualType:"okeeffe",
+  },
+  {
+    id:"s4",title:"Garden Scene: Layered Depth",subtitle:"Foreground flowers, midground, distant background",
+    category:"subject",mediums:["acrylic","watercolor","pastel"],difficulty:3,timeEstimate:40,
+    skillAreas:["composition","values","color","proportions"],prereq:"f7",styleTag:null,
+    whyItMatters:"This combines multiple skills: atmospheric perspective, composition, value control, and floral rendering.",
+    steps:["Choose a garden reference with clear depth — flowers up close, garden beds in the middle, sky or trees in back.","Do a 2-minute notan sketch first. Just black and white shapes. Get the composition right BEFORE painting.","Block in the background first: soft, cool, low-detail. Blurry trees or sky.","Midground next: slightly more detail, slightly warmer. General garden shapes.","Foreground flowers LAST: warmest colors, strongest contrast, sharpest details.","The foreground flowers should overlap the midground edge — this creates a natural frame.","Final step: check your value range. Darken the darkest darks in the foreground. Lighten the background if needed."],
+    goodEnough:"There are clearly 3 layers of depth. Foreground has more detail than background. The scene feels spatial.",
+    permissionSlip:"Complexity doesn't mean perfection. Professional paintings have sloppy areas — they're just hidden in the background.",
+    visualType:"garden",
+  },
+  {
+    id:"s5",title:"Water & Reflections",subtitle:"Mirror the scene with darker, blurrier versions",
+    category:"subject",mediums:["acrylic","watercolor"],difficulty:2,timeEstimate:30,
+    skillAreas:["values","color"],prereq:"f7",styleTag:"monet",
+    whyItMatters:"Reflections follow simple rules that most people overthink. Darker value, vertical flip, horizontal drag. That's it.",
+    steps:["Paint a simple landscape on the top half of your canvas — sky and treeline.","The bottom half is water. Flip the scene upside down — lights become slightly darker, darks stay dark.","Paint the reflection as a slightly darker, slightly blurrier version of everything above.","While the reflection is still wet, drag a dry brush HORIZONTALLY across it. Light, quick strokes.","This horizontal drag is what makes water look like water. It disrupts the mirror.","Add a few horizontal ripple lines with your darkest color. Concentrate them in the foreground.","Sky reflections in water are slightly warmer than the actual sky. Adjust if needed."],
+    goodEnough:"Your reflection is darker than the scene above and has horizontal movement. It reads as water.",
+    permissionSlip:"Monet painted the same pond hundreds of times. It's okay if your first water scene isn't perfect.",
+    visualType:"water",
+  },
+  {
+    id:"s6",title:"Faces & Portraits: Basic Proportions",subtitle:"The map of the face — eyes halfway, nose halfway again",
+    category:"subject",mediums:["charcoal","graphite"],difficulty:2,timeEstimate:30,
+    skillAreas:["proportions","values"],prereq:"f1",styleTag:"realistic",
+    whyItMatters:"Face proportions feel impossible until you learn the formula. Eyes at the halfway point, nose halfway between eyes and chin, mouth 1/3 below the nose. Once you know the grid, faces click.",
+    steps:["Draw an oval — egg shape, slightly narrower at the chin. This is the head.","Draw a horizontal line halfway down. This is the EYE line. Most beginners place eyes too high.","Halfway between the eye line and the chin: this is the NOSE line.","Halfway between the nose and chin: this is the MOUTH line.","The space between the eyes equals one eye-width. The head is roughly 5 eye-widths across.","Lightly sketch the eyes on the eye line, nose on the nose line, mouth on the mouth line.","Add basic value: shadow on one side of the nose, under the chin, in the eye sockets. This makes it 3D."],
+    goodEnough:"Your face has proportions that look 'right' — eyes halfway, features spaced correctly. Basic shadows create form.",
+    permissionSlip:"First faces look weird. Every portrait artist's early work looks weird. The proportions grid is the fix — trust the measurements over your instincts.",
+    visualType:"proportion",
+  },
+  {
+    id:"st1",title:"Paint Like Monet: Broken Color",subtitle:"Side-by-side strokes that the eye blends",
+    category:"style",mediums:["acrylic","pastel"],difficulty:2,timeEstimate:30,
+    skillAreas:["color"],prereq:"f6",styleTag:"monet",
+    whyItMatters:"Monet didn't blend on canvas — he placed pure colors side by side and let your eye mix them. This creates vibrating, luminous color.",
+    steps:["Choose 3-4 colors for a simple scene element (like a grassy field): a warm green, a cool green, a yellow, a touch of purple.","Instead of mixing them together, apply SHORT dabs of each color side-by-side on the canvas.","Don't blend. Don't smooth. Each dab stays separate.","Vary the proportions — more yellow in sunlit areas, more purple in shadows.","Step back 3-4 feet. From a distance, the colors merge into a shimmering, luminous green.","Now apply this to a simple landscape: sky (cool blue + warm blue + pink dabs), ground (green + yellow + ochre dabs).","Work quickly. Each stroke should be confident and LEFT ALONE."],
+    goodEnough:"Up close it looks like confetti. From 4 feet away it looks like a landscape. That's Impressionism.",
+    permissionSlip:"Monet's contemporaries literally called his work 'unfinished.' You're in good company if it looks rough.",
+    visualType:"monet",
+  },
+  {
+    id:"st2",title:"Paint Like Van Gogh: Expressive Marks",subtitle:"Every brushstroke carries emotion and direction",
+    category:"style",mediums:["acrylic"],difficulty:2,timeEstimate:30,
+    skillAreas:["color"],prereq:"m6",styleTag:"vangogh",
+    whyItMatters:"Van Gogh's strokes follow the contour and energy of each element. Swirling skies, radiating sunflowers. The strokes ARE the drawing.",
+    steps:["Start with thick paint — no water or medium. Straight from the tube.","For the sky: use long, curved strokes that sweep horizontally or in gentle swirls.","For trees: use upward, radiating strokes that follow the growth direction.","For grass/fields: short, stabbing vertical strokes. Vary the greens — add yellow, blue, purple.","For flowers: build outward from the center with radiating dabs of color.","Every stroke should have DIRECTION. No back-and-forth scrubbing. One decisive stroke, then move on.","Exaggerate color. Van Gogh's sky isn't just blue — it has purple, green, yellow. Go bold."],
+    goodEnough:"You can see distinct directional strokes. The paint has texture. Colors are exaggerated. Van Gogh approved.",
+    permissionSlip:"Van Gogh couldn't sell his paintings during his lifetime. The 'experts' thought he was bad. Trust the process.",
+    visualType:"vangogh",
+  },
+  {
+    id:"st3",title:"O'Keeffe Florals: Big, Bold, Abstracted",subtitle:"A flower that fills the world",
+    category:"style",mediums:["acrylic","watercolor","pastel"],difficulty:2,timeEstimate:30,
+    skillAreas:["color","composition"],prereq:"s3",styleTag:"okeeffe",
+    whyItMatters:"O'Keeffe taught us that a flower isn't a small, delicate thing — it's a universe of color and form when you get close enough.",
+    steps:["Choose a single flower — iris, poppy, or lily work great. Find a close-up photo.","Crop ruthlessly. You only want to see 1-3 petals and the center. The flower should exceed the edges of your paper.","No outline drawing. Instead, start painting from the dark center outward.","Use gradients within each petal — O'Keeffe's petals transition smoothly from deep color to light.","Blend edges where petals overlap. The transitions should be soft, almost out of focus.","Push your color to maximum saturation. If the flower is pink, make it PINK. Deep, rich, unapologetic.","Leave the outer edges of the composition vague — petals fade off into nothing at the edges."],
+    goodEnough:"The flower fills the entire page. Colors are rich and gradients are visible. It's dramatic and bold.",
+    permissionSlip:"If someone can't tell what flower it is — that's actually a compliment in O'Keeffe's world.",
+    visualType:"okeeffe",
+  },
+  {
+    id:"st4",title:"Semi-Realistic Landscape Rendering",subtitle:"Combining accurate values with painterly touch",
+    category:"style",mediums:["acrylic","pastel","charcoal"],difficulty:3,timeEstimate:45,
+    skillAreas:["proportions","values","color","composition"],prereq:"f7",styleTag:"realistic",
+    whyItMatters:"Semi-realistic is the sweet spot — accurate enough to be impressive, loose enough to be expressive. This is where all your foundation skills come together.",
+    steps:["Choose a landscape reference. Do your pencil-measure proportions check first.","Do a 5-value thumbnail study. Get the value structure right before touching your final surface.","Transfer the composition to your canvas/paper using the envelope method.","Block in values accurately — match your reference's value pattern. This is the realism part.","Now add painterly texture: visible brushstrokes, broken color, atmospheric softening in the distance.","Details ONLY in the focal area. Everything else stays looser. This draws the eye where you want it.","Final pass: check darkest dark and lightest light. Push the contrast slightly beyond the reference."],
+    goodEnough:"Values match the reference, there's visible texture, and the focal area has more detail than the rest.",
+    permissionSlip:"Semi-realistic means some parts ARE supposed to be 'unfinished.' That's the style, not a shortcut.",
+    visualType:"realistic",
+  },
+  // ── DRAWING ──
+  {
+    id:"d1",title:"Continuous Line Landscape",subtitle:"One line, no lifting — train your eye to lead your hand",
+    category:"drawing",mediums:["graphite"],difficulty:1,timeEstimate:10,
+    skillAreas:["proportions"],prereq:null,styleTag:null,
+    whyItMatters:"Continuous line drawing forces your eye and hand to move together. It breaks the habit of looking at your paper instead of your subject — the #1 cause of proportion errors.",
+    steps:["Choose a simple landscape reference — a horizon with one tree or building.","Place your pencil on the paper. You will NOT lift it until you're done.","Look at the reference more than your paper. Let your eye trace the edges of shapes.","Your pencil follows your eye. When your eye moves along the horizon, your hand draws the horizon.","When you reach the end of one edge, let your line wander to the next shape without lifting.","The drawing will look messy and overlapping. That's correct — this is about CONNECTION, not beauty.","Do 3-4 of these in under 10 minutes total. Speed matters more than accuracy."],
+    goodEnough:"You completed the drawing without lifting your pencil. The general shapes are recognizable.",
+    permissionSlip:"Continuous line drawings look like a tangled mess. Picasso did them. You're in good company.",
+    visualType:"drawing",
+  },
+  {
+    id:"d2",title:"Gesture Drawing for Landscapes",subtitle:"Capture the energy in 2 minutes flat",
+    category:"drawing",mediums:["charcoal","graphite"],difficulty:1,timeEstimate:15,
+    skillAreas:["proportions","composition"],prereq:null,styleTag:null,
+    whyItMatters:"Gesture drawing captures the MOVEMENT and energy of a scene before your brain starts nitpicking details. It's the antidote to perfectionist paralysis.",
+    steps:["Set a timer for 2 minutes. You must finish before it goes off.","Choose a landscape reference. Don't study it — glance and go.","Use the side of your charcoal or a soft pencil. Big, sweeping arm movements.","Capture the biggest directional forces first: the sweep of a hill, the thrust of a tree trunk, the curve of a river.","Don't draw outlines. Draw ENERGY — the diagonal of a slope, the vertical push of trees, the horizontal calm of water.","When the timer goes off, STOP. No finishing touches. Done.","Do 4-5 of these with different references. Each one teaches your arm to move with confidence."],
+    goodEnough:"You captured the major directional forces in under 2 minutes. It's loose and energetic.",
+    permissionSlip:"If it looks like abstract scribbles — that means you were moving fast enough. That IS the exercise.",
+    visualType:"drawing",
+  },
+  {
+    id:"d3",title:"Blind Contour Flowers",subtitle:"Look at the flower, not the paper",
+    category:"drawing",mediums:["graphite"],difficulty:1,timeEstimate:10,
+    skillAreas:["proportions"],prereq:null,styleTag:null,
+    whyItMatters:"Blind contour trains the neural pathway between your eye and your hand. It feels ridiculous. It works. Your regular drawings will improve dramatically after a few sessions of this.",
+    steps:["Place a real flower or a clear photo reference next to your paper.","Put your pencil on the paper. Now look ONLY at the flower. Do not look at your paper at all.","Slowly trace the edges of the flower with your eyes. Your hand mirrors what your eye sees.","Move extremely slowly. Spend 30 seconds on a single petal edge.","When you reach the center, trace the interior details the same way — eyes on the flower, not the paper.","After 3-5 minutes, look at your paper. It will look insane. That's perfect.","Do 3 of these. By the third one, you'll notice your hand is more accurate than you expected."],
+    goodEnough:"You kept your eyes on the subject for the full duration. The drawing is wild-looking. Success.",
+    permissionSlip:"Blind contour is DESIGNED to look terrible. If it looks good, you were cheating and looking at the paper.",
+    visualType:"drawing",
+  },
+  {
+    id:"d4",title:"Negative Space Drawing",subtitle:"Draw the spaces BETWEEN things, not the things themselves",
+    category:"drawing",mediums:["charcoal","graphite"],difficulty:2,timeEstimate:20,
+    skillAreas:["proportions","composition"],prereq:"d1",styleTag:null,
+    whyItMatters:"Your brain has preloaded symbols for 'tree' and 'flower' that override what you actually see. Drawing negative space bypasses those symbols and forces accurate observation.",
+    steps:["Choose a reference with interesting spaces between objects — a branch with sky holes, flowers in a vase.","Don't draw the objects. Draw the SHAPES OF THE EMPTY SPACES around and between them.","Start with the biggest negative shape. What shape is the sky visible through the branches?","Shade in each negative space as a flat shape. Don't think about what the object is — just the shape of the gap.","Continue until all the negative spaces are filled in. The objects will emerge on their own as the white shapes left over.","Compare to your reference. The proportions are usually more accurate than if you'd drawn the objects directly."],
+    goodEnough:"You drew the spaces, not the objects. The positive shapes that emerged roughly match the reference.",
+    permissionSlip:"This feels backwards because it IS backwards. That's why it works — it tricks your brain out of symbol-drawing mode.",
+    visualType:"drawing",
+  },
+  {
+    id:"d5",title:"Tonal Rendering: Full Value Pencil Drawing",subtitle:"From white paper to rich blacks — the complete range",
+    category:"drawing",mediums:["graphite"],difficulty:3,timeEstimate:40,
+    skillAreas:["values","proportions"],prereq:"m2",styleTag:"realistic",
+    whyItMatters:"This is the pencil drawing that looks 'real.' You'll use everything — measuring, envelope, hatching, and full 5-value range — in one finished piece.",
+    steps:["Choose a simple floral still life or a single tree reference with strong light.","Do your pencil-measure proportions check. Get the big shapes right first using the envelope method.","Map your 5 values on scrap paper. Identify where each value falls in your reference.","Start with the lightest areas — leave the paper white or barely touched.","Build to mid-tones with layered hatching. Follow the form of each surface.","Push your darks. Use a softer pencil (4B-6B) for the deepest shadows. Get truly dark.","Final pass: sharpen the edges in the focal area, soften edges in the background. Add your brightest highlights."],
+    goodEnough:"You have a full range from paper-white to near-black. The focal area has the most contrast and detail.",
+    permissionSlip:"This is the longest session in the dashboard. If you don't finish in one sitting, pick it back up tomorrow. Pro artists work on drawings for days.",
+    visualType:"realistic",
+  },
+  {
+    id:"d6",title:"Botanical Illustration Basics",subtitle:"Precise, observed, beautiful plant drawing",
+    category:"drawing",mediums:["graphite"],difficulty:3,timeEstimate:45,
+    skillAreas:["proportions","values"],prereq:"d5",styleTag:"realistic",
+    whyItMatters:"Botanical illustration is the intersection of science and art. It demands careful observation and precise rendering — and produces stunning results.",
+    steps:["Use a real plant or a very high-resolution photo. You need to see fine details like veins and texture.","Measure proportions carefully. Botanical illustration requires accuracy — this isn't impressionistic.","Draw the outline with a sharp H or HB pencil. Light, precise lines. Include leaf veins and petal creases.","Build value gradually with fine hatching that follows the surface direction of each petal and leaf.","Render one section at a time to full finish before moving on. This prevents overwhelm on a detailed piece.","Pay attention to edges: some edges are crisp (foreground petals), others soft (where surfaces curve away).","Leave a clean border around your illustration. Botanical drawings traditionally float on white paper."],
+    goodEnough:"The plant is recognizable to species level. You have clear vein structure and value gradation.",
+    permissionSlip:"Botanical illustrators sometimes spend 40+ hours on a single plate. Your 45-minute version is a study, not a final. It's supposed to be a practice piece.",
+    visualType:"realistic",
+  },
+  {
+    id:"d7",title:"Perspective Grid for Landscapes",subtitle:"Make roads recede and buildings sit on the ground",
+    category:"drawing",mediums:["graphite"],difficulty:2,timeEstimate:25,
+    skillAreas:["proportions","composition"],prereq:"f5",styleTag:null,
+    whyItMatters:"Perspective is why some landscape drawings look 'right' and others feel tilted or flat. A simple 1-point grid solves 90% of perspective problems in landscapes.",
+    steps:["Draw a horizontal line across your paper at eye level. This is your horizon line.","Place a single dot on the horizon line — this is your vanishing point. All parallel lines recede toward this point.","Draw a road or path starting wide at the bottom of the page, narrowing to the vanishing point.","Draw fence posts or trees along the road. They get shorter and closer together as they approach the vanishing point.","The bases of all objects sit on lines that converge to the vanishing point. The tops do too.","Now draw a simple landscape using this grid: a road through fields leading to distant mountains.","Erase the grid lines when done. The perspective should feel natural even without them visible."],
+    goodEnough:"Your road recedes convincingly. Objects get smaller toward the horizon. The scene has depth.",
+    permissionSlip:"Perspective drawings use rulers and straight lines. It's technical, not artistic — and that's fine for a learning exercise.",
+    visualType:"composition",
+  },
+  {
+    id:"d8",title:"Texture Studies: Bark, Grass, Petals, Stone",subtitle:"Fill a page with the surfaces of nature",
+    category:"drawing",mediums:["charcoal","graphite"],difficulty:2,timeEstimate:25,
+    skillAreas:["values"],prereq:"m2",styleTag:null,
+    whyItMatters:"Texture is what separates a flat drawing from one that feels tactile. Each natural surface has a signature mark — learning them gives you a vocabulary of textures to use in any drawing.",
+    steps:["Divide your page into 4 equal rectangles. Label them: bark, grass, petals, stone.","BARK: Use short, broken horizontal strokes with varying pressure. Leave gaps for highlights on ridges. Build up layers.","GRASS: Use quick upward flicks from the base. Vary lengths and directions. Cluster some, leave gaps between others.","PETALS: Use smooth, curved hatching that follows the petal surface. Minimal visible strokes — blend lightly for softness.","STONE: Use irregular crosshatching with hard edges. Leave sharp highlights. Shadows are deep and abrupt.","Each rectangle should take about 5 minutes. Don't try to draw a specific tree or rock — just the surface texture.","When all 4 are done, squint at the page. Each rectangle should FEEL different even from a distance."],
+    goodEnough:"Each texture looks distinct from the others. You can tell which is bark vs. grass vs. petals vs. stone.",
+    permissionSlip:"These are texture swatches, not finished art. Think of them as building a library of marks you can pull from later.",
+    visualType:"hatching",
+  },
+  // ── ADVANCED ──
+  {
+    id:"a1",title:"Limited Palette Mastery",subtitle:"Paint a full landscape with only 3 colors + white",
+    category:"advanced",mediums:["acrylic","watercolor"],difficulty:3,timeEstimate:40,
+    skillAreas:["color","values"],prereq:"f6",styleTag:null,
+    whyItMatters:"Limiting your palette forces you to truly understand color mixing and value control. It eliminates the overwhelm of too many choices and produces naturally harmonious paintings.",
+    steps:["Choose just 3 colors: one warm (like burnt sienna), one cool (like ultramarine blue), and one earth (like yellow ochre). Plus white if using acrylic.","Mix every combination of these 3 colors on a scrap palette. You'll be surprised how many greens, purples, grays, and oranges you can get.","Choose a landscape reference. Identify which of your mixes matches each area — even approximately.","Paint the entire scene using ONLY your 3 colors and their mixes. No sneaking in other tubes.","The sky will mix differently than you expect. The shadows will have unexpected warmth. Lean into it.","Because all your colors share the same 3 parents, the painting will feel automatically harmonious.","Step back. Notice how unified the color feels compared to paintings where you use 10+ colors."],
+    goodEnough:"The landscape reads clearly using only 3 source colors. The color harmony feels cohesive.",
+    permissionSlip:"Some of the most famous paintings in history use fewer than 4 colors. Limitation is a feature, not a handicap.",
+    visualType:"temperature",
+  },
+  {
+    id:"a2",title:"Negative Painting in Watercolor",subtitle:"Paint what's behind to reveal what's in front",
+    category:"advanced",mediums:["watercolor"],difficulty:3,timeEstimate:35,
+    skillAreas:["values","composition"],prereq:"m4",styleTag:null,
+    whyItMatters:"Negative painting is watercolor's secret weapon for creating depth. Instead of painting a leaf, you paint the dark space BEHIND it — and the leaf appears, glowing with the lighter wash underneath.",
+    steps:["Start with a light overall wash — warm yellow-green for a foliage scene. Let it dry completely.","Now paint AROUND the shapes of the front-most leaves. The darker paint goes behind them, making them pop forward.","Let that layer dry. Now paint even darker shapes behind the SECOND layer of leaves.","Each layer pushes the previous layer forward in space. You're building depth from front to back, light to dark.","The front-most shapes are the lightest (just the original wash). The deepest background is the darkest.","Work slowly. Each layer MUST dry before the next or you'll lose the crisp edges between layers.","After 3-4 layers, you'll have a convincing tangle of overlapping foliage with beautiful luminosity."],
+    goodEnough:"You have at least 3 distinct depth layers. Front shapes glow lighter than the shapes behind them.",
+    permissionSlip:"Negative painting requires patience between layers. If you get antsy and paint over a wet layer — it's just data. Dry time is non-negotiable with this technique.",
+    visualType:"glazing",
+  },
+  {
+    id:"a3",title:"Plein Air Quick Studies",subtitle:"Paint outdoors — 20 minutes, then done",
+    category:"advanced",mediums:["acrylic","watercolor","pastel"],difficulty:3,timeEstimate:20,
+    skillAreas:["values","color","composition"],prereq:"s1",styleTag:"monet",
+    whyItMatters:"Painting from life forces speed and decision-making that photos can't replicate. The light changes, the wind blows, bugs land on your palette — and your paintings become more alive because of it.",
+    steps:["Go outside with ONE medium, a small surface (8x10 max), and a timer set for 20 minutes.","Spend the first 2 minutes just LOOKING. Pick your composition. Where's the light? What's the focal point?","Block in the big shapes and values in the first 5 minutes. Sky, ground, major masses. No detail.","Minutes 5-15: Refine color relationships. Is the shadow side cool enough? Is the light warm enough? Adjust.","Minutes 15-18: Add your sharpest details in the focal area ONLY. One tree trunk. One highlight.","Minutes 18-20: Step back, squint, make one final value adjustment. Darken a dark. Lighten a light.","Timer goes off. PUT IT DOWN. Do not touch it. Pack up. It's done."],
+    goodEnough:"You captured the light and major value patterns of the scene in 20 minutes. It feels like THAT place at THAT time.",
+    permissionSlip:"Plein air studies are supposed to be rough. Monet, Sargent, and Sorolla all made rough field studies. They're not failures — they're data collection.",
+    visualType:"monet",
+  },
+  {
+    id:"a4",title:"Complex Floral Arrangement",subtitle:"Multiple flowers, varied depths, rich color",
+    category:"advanced",mediums:["acrylic","watercolor","pastel"],difficulty:4,timeEstimate:50,
+    skillAreas:["proportions","values","color","composition"],prereq:"s4",styleTag:null,
+    whyItMatters:"This is the synthesis session for florals. Multiple blooms at different depths, varied colors, overlapping petals — everything you've practiced comes together here.",
+    steps:["Choose a reference with 3-5 flowers at different distances and angles. A garden photo or a bouquet works.","Do a quick notan sketch first. Identify the major light/dark masses. Plan your composition.","Choose one flower as your star — the most prominent, most detailed, most saturated. Everything else supports it.","Block in the entire arrangement loosely. Get the major color zones and values placed before refining anything.","Refine your star flower first — this gets the most detail, sharpest edges, richest color.","Supporting flowers get progressively less detail the further they are from the star. Background flowers are soft blurs.","Final pass: push contrast on the star flower. Mute the background. Add your darkest dark and lightest light in the focal area."],
+    goodEnough:"One flower clearly dominates. Background flowers support without competing. The arrangement has depth.",
+    permissionSlip:"Even professional floral painters leave large areas loosely painted. The eye only needs ONE area of detail — everything else can breathe.",
+    visualType:"okeeffe",
+  },
+  {
+    id:"a5",title:"Dramatic Light: Chiaroscuro Landscape",subtitle:"Push the contrast to the extreme",
+    category:"advanced",mediums:["charcoal","acrylic"],difficulty:3,timeEstimate:35,
+    skillAreas:["values","composition"],prereq:"m1",styleTag:null,
+    whyItMatters:"Chiaroscuro (strong light against deep shadow) creates drama and emotional impact. It transforms an ordinary landscape into something cinematic.",
+    steps:["Choose or imagine a landscape with dramatic lighting — golden hour, storm light, or a single shaft of light breaking through clouds.","Your value range needs to be EXTREME. Values 1 (white) and 5 (black) should both be present and prominent.","Start by covering the entire surface in dark value (charcoal) or a dark wash (acrylic). Everything begins in shadow.","Now carve out ONLY the areas hit by light. Be selective — most of the painting should remain dark.","The lit areas should be warm and bright. The shadows should be cool and deep. Maximum temperature contrast.","Add a few reflected light areas in the shadows — subtle, cool, just enough to show form without killing the drama.","The composition should feel like a spotlight: one area of brilliant light surrounded by enveloping darkness."],
+    goodEnough:"The painting has dramatic contrast. Light areas are truly bright. Dark areas are truly dark. It feels cinematic.",
+    permissionSlip:"Chiaroscuro is supposed to feel extreme. If it doesn't look dramatic enough, push it further. You almost can't overdo this technique.",
+    visualType:"charcoal",
+  },
+  {
+    id:"a6",title:"Seasonal Palette: Autumn Landscape",subtitle:"Master the warm spectrum — golds, crimsons, burnt oranges",
+    category:"advanced",mediums:["acrylic","pastel","watercolor"],difficulty:3,timeEstimate:40,
+    skillAreas:["color","values","composition"],prereq:"f7",styleTag:null,
+    whyItMatters:"Autumn is a masterclass in warm color variation. It forces you to distinguish between 15 shades of 'orange' and create depth using temperature shifts within a narrow color family.",
+    steps:["Mix (or select) at least 8 autumn colors: golden yellow, orange, burnt sienna, crimson, maroon, olive green, muted purple, warm brown.","Paint swatches and arrange them from warmest to coolest. Even within 'warm,' there's a temperature range.","Choose an autumn landscape reference with trees at different distances.","Background trees: use the COOLEST version of your autumn colors — muted, grayed, bluish.","Midground trees: medium saturation. Mix some oranges with greens for variety.","Foreground trees: MAXIMUM saturation. Pure crimson, brilliant gold, rich orange.","The temperature shift from cool-muted background to warm-saturated foreground creates depth even when all the colors are warm."],
+    goodEnough:"You can see distinct temperature differences between foreground and background, even though everything is warm-toned.",
+    permissionSlip:"Autumn paintings that use only 2 shades of orange look flat. The whole point is exploring the RANGE within the warm family. Use all your colors.",
+    visualType:"atmosphere",
+  },
+  {
+    id:"a7",title:"Large-Scale Charcoal Landscape",subtitle:"Go big — 18x24 minimum — and use your whole arm",
+    category:"advanced",mediums:["charcoal"],difficulty:3,timeEstimate:40,
+    skillAreas:["values","proportions","composition"],prereq:"m1",styleTag:null,
+    whyItMatters:"Working large forces you out of wrist-drawing into arm-drawing. It builds confidence, loosens your mark-making, and produces dramatic results that small sketches can't match.",
+    steps:["Use your biggest paper — 18x24 inches minimum. Tape it to a wall or use an easel. Stand up.","Use vine charcoal for the initial layout. Big sweeping arm movements. Don't use your wrist — your whole arm draws.","Block in the major masses: sky, ground, focal elements. Cover the paper fast using the side of the charcoal stick.","Build your value range. Compressed charcoal for the darkest darks. Kneaded eraser for pulling out the brightest lights.","Blend large areas with a paper towel or chamois. Save sharp details for the focal point only.","Step back often — at least 6 feet. Large work looks different up close. Trust the distance view.","Final marks: a few crisp dark accents and bright highlights in the focal area. Spray with fixative when done."],
+    goodEnough:"The drawing reads from 6+ feet away. You used a full value range. The marks feel confident and loose.",
+    permissionSlip:"Large charcoal is inherently messy and dramatic. It's not supposed to look like a small, tidy drawing scaled up. The energy of big marks IS the art.",
+    visualType:"charcoal",
+  },
+  {
+    id:"a8",title:"Style Fusion: Your Personal Voice",subtitle:"Combine techniques into something that's yours",
+    category:"advanced",mediums:["acrylic","watercolor","pastel","charcoal"],difficulty:4,timeEstimate:50,
+    skillAreas:["proportions","values","color","composition"],prereq:"st4",styleTag:null,
+    whyItMatters:"This is the final boss. You've learned accurate proportions, strong values, expressive color, and multiple styles. Now you combine them into a painting that reflects YOUR preferences — not a formula.",
+    steps:["Choose a landscape or floral reference that genuinely excites you. If you're not excited, pick a different one.","Before painting, decide your mix: How realistic? How expressive? Which style elements do you want to borrow?","Maybe you want Monet's broken color in the background but O'Keeffe's bold forms in the foreground. That's valid.","Start with accurate proportions (pencil-measure, envelope) — then deliberately BREAK them where it serves the composition.","Use your value structure as a foundation (thumbnail study first) — then push color temperature beyond reality.","Apply texture and mark-making with intention. Some areas tight and detailed, others loose and gestural.","Step back. Does it feel like YOU made this? Not like you copied a technique? If yes — that's your voice emerging."],
+    goodEnough:"The painting combines techniques from multiple sessions in a way that feels intentional. It has your personality in it.",
+    permissionSlip:"Finding your 'voice' as an artist takes years, not one session. This is the first conversation, not the final statement. Every painting after this builds on it.",
+    visualType:"realistic",
+  },
+];
+
+const CATEGORIES = [
+  { id: "all", label: "All Sessions", icon: "✦" },
+  { id: "foundation", label: "Foundations", icon: "◆" },
+  { id: "medium", label: "Intermediate", icon: "◐" },
+  { id: "advanced", label: "Advanced", icon: "◈" },
+  { id: "drawing", label: "Drawing", icon: "✎" },
+  { id: "subject", label: "Subjects", icon: "❀" },
+  { id: "style", label: "Style Lab", icon: "✺" },
+];
+
+const MEDIUM_FILTERS = [
+  { id: "all", label: "All Mediums" },
+  { id: "acrylic", label: "Acrylic" },
+  { id: "watercolor", label: "Watercolor" },
+  { id: "pastel", label: "Pastel" },
+  { id: "charcoal", label: "Charcoal/Graphite" },
+];
+
+const DIFFICULTY_LABELS = ["", "Getting Started", "Building Skills", "Putting It Together", "Advanced Challenge"];
+const SKILL_LABELS = { proportions: "Proportions", values: "Values", color: "Color", composition: "Composition" };
+
+function getMediumColor(medium) {
+  const c = {
+    acrylic: "bg-amber-100 text-amber-800 border-amber-300",
+    watercolor: "bg-sky-100 text-sky-800 border-sky-300",
+    pastel: "bg-pink-100 text-pink-800 border-pink-300",
+    charcoal: "bg-stone-200 text-stone-800 border-stone-400",
+    graphite: "bg-zinc-200 text-zinc-800 border-zinc-400",
+  };
+  return c[medium] || c.charcoal;
+}
+
+// ─── SVG VISUALS ─────────────────────────────────────────────────
+
+function ValueScaleSVG() {
+  return (
+    <svg viewBox="0 0 300 70" className="w-full rounded-lg overflow-hidden">
+      {[0,1,2,3,4].map(i => (
+        <g key={i}>
+          <rect x={i*60} y={0} width={60} height={50} fill={`rgb(${255-i*60},${255-i*60},${255-i*60})`} />
+          <text x={i*60+30} y={65} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">
+            {["White","Light","Mid","Dark","Black"][i]}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function NotanSVG() {
+  return (
+    <svg viewBox="0 0 300 180" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={180} fill="#fff" />
+      <rect x={10} y={10} width={130} height={160} fill="#f8fafc" stroke="#ccc" rx={4} />
+      <rect x={160} y={10} width={130} height={160} fill="#f8fafc" stroke="#ccc" rx={4} />
+      {/* Left notan */}
+      <path d="M10,100 Q40,70 75,90 Q110,65 140,80 L140,170 L10,170Z" fill="#2d2d2d" />
+      <circle cx={50} cy={45} r={20} fill="#2d2d2d" />
+      <circle cx={100} cy={50} r={15} fill="#2d2d2d" />
+      {/* Right notan */}
+      <path d="M160,110 Q200,80 240,95 Q270,75 290,90 L290,170 L160,170Z" fill="#2d2d2d" />
+      <path d="M180,30 Q210,20 230,40 Q250,25 270,35 L270,70 Q240,55 210,65 Q185,50 180,30Z" fill="#2d2d2d" />
+      <text x={150} y={178} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Two notan studies — just black and white</text>
+    </svg>
+  );
+}
+
+function CompositionSVG() {
+  return (
+    <svg viewBox="0 0 300 200" className="w-full rounded-lg">
+      <rect width={300} height={200} fill="#f8fafc" rx={8} />
+      <line x1={100} y1={0} x2={100} y2={200} stroke="#6366f1" strokeWidth={1} strokeDasharray="4,4" />
+      <line x1={200} y1={0} x2={200} y2={200} stroke="#6366f1" strokeWidth={1} strokeDasharray="4,4" />
+      <line x1={0} y1={67} x2={300} y2={67} stroke="#6366f1" strokeWidth={1} strokeDasharray="4,4" />
+      <line x1={0} y1={133} x2={300} y2={133} stroke="#6366f1" strokeWidth={1} strokeDasharray="4,4" />
+      {[100,200].map(x => [67,133].map(y => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={5} fill="#6366f1" opacity={0.8} />
+      )))}
+      <text x={150} y={190} textAnchor="middle" fontSize="10" fill="#475569" fontFamily="sans-serif">
+        Power Points — place focal elements here
+      </text>
+    </svg>
+  );
+}
+
+function AtmosphereSVG() {
+  return (
+    <svg viewBox="0 0 300 180" className="w-full rounded-lg overflow-hidden">
+      <defs>
+        <linearGradient id="ap-grad-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#7ba3c9" />
+          <stop offset="100%" stopColor="#c9d8e8" />
+        </linearGradient>
+      </defs>
+      <rect width={300} height={180} fill="url(#ap-grad-sky)" />
+      <path d="M0,110 Q70,75 150,100 Q230,80 300,95 L300,140 L0,140Z" fill="#b0bcc8" opacity={0.6} />
+      <path d="M0,130 Q50,105 120,125 Q190,100 270,118 L300,115 L300,155 L0,155Z" fill="#7a9c6e" opacity={0.7} />
+      <path d="M0,150 Q90,135 190,148 Q260,138 300,150 L300,180 L0,180Z" fill="#4a7a3e" />
+      <text x={265} y={95} fontSize="8" fill="#94a3b8" fontFamily="sans-serif">pale+cool</text>
+      <text x={240} y={128} fontSize="8" fill="#64748b" fontFamily="sans-serif">mid detail</text>
+      <text x={15} y={172} fontSize="8" fill="#fff" fontFamily="sans-serif">warm+sharp+dark</text>
+    </svg>
+  );
+}
+
+function TemperatureSVG() {
+  return (
+    <svg viewBox="0 0 300 160" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={160} fill="#f8fafc" />
+      {/* Warm side */}
+      <rect x={10} y={10} width={130} height={25} rx={4} fill="#e8a855" />
+      <text x={75} y={27} textAnchor="middle" fontSize="10" fill="#fff" fontFamily="sans-serif">WARM</text>
+      <rect x={10} y={40} width={42} height={20} rx={3} fill="#c0392b" />
+      <rect x={54} y={40} width={42} height={20} rx={3} fill="#e67e22" />
+      <rect x={98} y={40} width={42} height={20} rx={3} fill="#f1c40f" />
+      <text x={31} y={54} textAnchor="middle" fontSize="8" fill="#fff" fontFamily="sans-serif">Red</text>
+      <text x={75} y={54} textAnchor="middle" fontSize="8" fill="#fff" fontFamily="sans-serif">Orange</text>
+      <text x={119} y={54} textAnchor="middle" fontSize="8" fill="#6d4c00" fontFamily="sans-serif">Yellow</text>
+      {/* Cool side */}
+      <rect x={160} y={10} width={130} height={25} rx={4} fill="#5b8fa8" />
+      <text x={225} y={27} textAnchor="middle" fontSize="10" fill="#fff" fontFamily="sans-serif">COOL</text>
+      <rect x={160} y={40} width={42} height={20} rx={3} fill="#8e44ad" />
+      <rect x={204} y={40} width={42} height={20} rx={3} fill="#2980b9" />
+      <rect x={248} y={40} width={42} height={20} rx={3} fill="#27ae60" />
+      <text x={181} y={54} textAnchor="middle" fontSize="8" fill="#fff" fontFamily="sans-serif">Violet</text>
+      <text x={225} y={54} textAnchor="middle" fontSize="8" fill="#fff" fontFamily="sans-serif">Blue</text>
+      <text x={269} y={54} textAnchor="middle" fontSize="8" fill="#fff" fontFamily="sans-serif">Green</text>
+      {/* Sphere demo */}
+      <defs>
+        <radialGradient id="temp-sphere-grad" cx="0.35" cy="0.35" r="0.65">
+          <stop offset="0%" stopColor="#f5d76e" />
+          <stop offset="40%" stopColor="#e8a855" />
+          <stop offset="75%" stopColor="#5b8fa8" />
+          <stop offset="100%" stopColor="#34495e" />
+        </radialGradient>
+      </defs>
+      <circle cx={150} cy={115} r={35} fill="url(#temp-sphere-grad)" />
+      <text x={115} y={100} fontSize="8" fill="#6366f1" fontFamily="sans-serif">warm</text>
+      <text x={175} y={135} fontSize="8" fill="#5b8fa8" fontFamily="sans-serif">cool</text>
+      <text x={150} y={158} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Warm light = cool shadows</text>
+    </svg>
+  );
+}
+
+function EnvelopeSVG() {
+  return (
+    <svg viewBox="0 0 300 180" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={180} fill="#f8fafc" />
+      {/* Tree silhouette */}
+      <path d="M120,150 Q100,120 85,100 Q75,80 90,60 Q100,40 130,30 Q160,20 185,35 Q210,45 215,65 Q225,80 210,100 Q200,120 180,150Z" fill="#7a9c6e" opacity={0.4} />
+      <line x1={148} y1={150} x2={148} y2={170} stroke="#6b4226" strokeWidth={6} />
+      {/* Envelope */}
+      <rect x={70} y={20} width={158} height={140} fill="none" stroke="#6366f1" strokeWidth={2} strokeDasharray="6,4" rx={2} />
+      {/* Division lines */}
+      <line x1={149} y1={20} x2={149} y2={160} stroke="#6366f1" strokeWidth={1} strokeDasharray="3,3" opacity={0.5} />
+      <line x1={70} y1={90} x2={228} y2={90} stroke="#6366f1" strokeWidth={1} strokeDasharray="3,3" opacity={0.5} />
+      <text x={150} y={175} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Envelope contains the big shape</text>
+    </svg>
+  );
+}
+
+function ProportionSVG() {
+  return (
+    <svg viewBox="0 0 300 180" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={180} fill="#f8fafc" />
+      {/* Flower */}
+      <circle cx={150} cy={50} r={25} fill="#e8a0b0" stroke="#6366f1" strokeWidth={1} />
+      <circle cx={150} cy={50} r={8} fill="#e8c855" />
+      <line x1={150} y1={75} x2={150} y2={160} stroke="#5a7a3e" strokeWidth={3} />
+      {/* Measurement lines */}
+      <line x1={185} y1={25} x2={185} y2={75} stroke="#6366f1" strokeWidth={1.5} />
+      <line x1={180} y1={25} x2={190} y2={25} stroke="#6366f1" strokeWidth={1.5} />
+      <line x1={180} y1={75} x2={190} y2={75} stroke="#6366f1" strokeWidth={1.5} />
+      <text x={200} y={55} fontSize="9" fill="#6366f1" fontFamily="sans-serif">1 unit</text>
+      <line x1={185} y1={75} x2={185} y2={160} stroke="#6366f1" strokeWidth={1.5} strokeDasharray="3,2" />
+      <line x1={180} y1={160} x2={190} y2={160} stroke="#6366f1" strokeWidth={1.5} />
+      <text x={200} y={120} fontSize="9" fill="#6366f1" fontFamily="sans-serif">~1.7 units</text>
+      <text x={150} y={175} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Measure one part, count the rest</text>
+    </svg>
+  );
+}
+
+function HatchingSVG() {
+  return (
+    <svg viewBox="0 0 300 120" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={120} fill="#f8fafc" />
+      {/* Parallel */}
+      <g transform="translate(20,15)">
+        {[0,1,2,3,4,5,6,7,8,9,10,11].map(i => (
+          <line key={i} x1={i*5} y1={0} x2={i*5} y2={60} stroke="#1e293b" strokeWidth={0.5+i*0.12} opacity={0.3+i*0.06} />
+        ))}
+        <text x={30} y={75} textAnchor="middle" fontSize="8" fill="#94a3b8" fontFamily="sans-serif">Parallel</text>
+      </g>
+      {/* Crosshatch */}
+      <g transform="translate(100,15)">
+        {[0,1,2,3,4,5,6,7,8,9,10,11].map(i => (
+          <g key={i}>
+            <line x1={i*5} y1={0} x2={i*5} y2={60} stroke="#1e293b" strokeWidth={0.5+i*0.1} opacity={0.2+i*0.05} />
+            <line x1={0} y1={i*5} x2={60} y2={i*5} stroke="#1e293b" strokeWidth={0.3+i*0.08} opacity={0.15+i*0.04} />
+          </g>
+        ))}
+        <text x={30} y={75} textAnchor="middle" fontSize="8" fill="#94a3b8" fontFamily="sans-serif">Crosshatch</text>
+      </g>
+      {/* Contour */}
+      <g transform="translate(180,15)">
+        {[0,1,2,3,4,5,6,7,8,9].map(i => (
+          <path key={i} d={`M${i*6},0 Q${30+i*2},${30+i} ${i*6},60`} fill="none" stroke="#1e293b" strokeWidth={0.4+i*0.12} opacity={0.25+i*0.07} />
+        ))}
+        <text x={30} y={75} textAnchor="middle" fontSize="8" fill="#94a3b8" fontFamily="sans-serif">Contour</text>
+      </g>
+      <text x={150} y={110} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Hatching types — lines follow form</text>
+    </svg>
+  );
+}
+
+function WatercolorSVG() {
+  return (
+    <svg viewBox="0 0 300 140" className="w-full rounded-lg overflow-hidden">
+      <defs>
+        <linearGradient id="wc-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#87CEEB" stopOpacity="0.4" />
+          <stop offset="50%" stopColor="#f5d0a0" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#90c090" stopOpacity="0.35" />
+        </linearGradient>
+        <filter id="wc-blur-fx"><feGaussianBlur stdDeviation="4" /></filter>
+      </defs>
+      <rect width={300} height={140} fill="#f8fafc" />
+      <rect width={300} height={140} fill="url(#wc-sky)" filter="url(#wc-blur-fx)" />
+      <ellipse cx={80} cy={50} rx={50} ry={25} fill="#87CEEB" opacity={0.2} filter="url(#wc-blur-fx)" />
+      <ellipse cx={200} cy={90} rx={60} ry={20} fill="#90c090" opacity={0.25} filter="url(#wc-blur-fx)" />
+      <text x={150} y={130} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Wet-on-wet — colors bloom and mingle</text>
+    </svg>
+  );
+}
+
+function GlazingSVG() {
+  return (
+    <svg viewBox="0 0 300 140" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={140} fill="#f8fafc" />
+      {/* Layer 1 */}
+      <rect x={20} y={20} width={260} height={30} rx={4} fill="#c9d8e8" opacity={0.5} />
+      <text x={155} y={40} textAnchor="middle" fontSize="9" fill="#7ba3c9" fontFamily="sans-serif">Layer 1 — pale wash</text>
+      {/* Layer 2 */}
+      <rect x={20} y={55} width={260} height={30} rx={4} fill="#7a9c6e" opacity={0.4} />
+      <text x={155} y={75} textAnchor="middle" fontSize="9" fill="#4a6a3e" fontFamily="sans-serif">Layer 2 — midtone (wait for dry!)</text>
+      {/* Layer 3 */}
+      <rect x={20} y={90} width={260} height={30} rx={4} fill="#3d5a2e" opacity={0.5} />
+      <text x={155} y={110} textAnchor="middle" fontSize="9" fill="#fff" fontFamily="sans-serif">Layer 3 — darkest accents</text>
+      <text x={150} y={133} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Each layer must dry fully before the next</text>
+    </svg>
+  );
+}
+
+function ImpastoSVG() {
+  return (
+    <svg viewBox="0 0 300 100" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={100} fill="#f8fafc" />
+      {/* Thick stroke simulation */}
+      {[0,1,2,3,4,5,6,7].map(i => (
+        <path key={i}
+          d={`M${20+i*35},${20+Math.sin(i)*10} Q${35+i*35},${50+Math.cos(i)*15} ${50+i*35},${30+Math.sin(i+1)*12}`}
+          fill="none" stroke={["#2d6a4f","#40916c","#52b788","#74c69d","#e8a855","#c17c60","#7209b7","#3a86ff"][i]}
+          strokeWidth={6+Math.random()*4} strokeLinecap="round" />
+      ))}
+      <text x={150} y={90} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">Thick, visible, directional strokes</text>
+    </svg>
+  );
+}
+
+function GenericVisualSVG({ label, colors }) {
+  return (
+    <svg viewBox="0 0 300 80" className="w-full rounded-lg overflow-hidden">
+      <rect width={300} height={80} fill="#f8fafc" />
+      {colors.map((c, i) => (
+        <rect key={i} x={10 + i * (280 / colors.length)} y={10} width={(280 / colors.length) - 4} height={45} rx={6} fill={c} opacity={0.7} />
+      ))}
+      <text x={150} y={72} textAnchor="middle" fontSize="9" fill="#94a3b8" fontFamily="sans-serif">{label}</text>
+    </svg>
+  );
+}
+
+function SessionVisual({ type }) {
+  const visuals = {
+    proportion: () => <ProportionSVG />,
+    envelope: () => <EnvelopeSVG />,
+    values: () => <ValueScaleSVG />,
+    notan: () => <NotanSVG />,
+    composition: () => <CompositionSVG />,
+    temperature: () => <TemperatureSVG />,
+    atmosphere: () => <AtmosphereSVG />,
+    charcoal: () => <GenericVisualSVG label="Subtractive: cover in charcoal, erase the light" colors={["#555","#888","#bbb","#ddd","#fff"]} />,
+    hatching: () => <HatchingSVG />,
+    watercolor: () => <WatercolorSVG />,
+    glazing: () => <GlazingSVG />,
+    blockin: () => <GenericVisualSVG label="Block-in: kill the white canvas fast" colors={["#87CEEB","#b0bcc8","#7a9c6e","#4a7a3e","#3d2e1e"]} />,
+    impasto: () => <ImpastoSVG />,
+    pastel: () => <GenericVisualSVG label="Pastel layers: light pressure, build up gradually" colors={["#f8c8dc","#d4a0b8","#a67a94","#785a70","#4a3a48"]} />,
+    landscape: () => <AtmosphereSVG />,
+    foliage: () => <GenericVisualSVG label="See the masses: light side, shadow side, sky holes" colors={["#2d5a1e","#4a7a3e","#7aaa5e","#a0cc80","#87CEEB"]} />,
+    okeeffe: () => <GenericVisualSVG label="Zoom in until the flower becomes abstract color" colors={["#8e1f5a","#c0365d","#e06080","#f0a0b0","#f8d0e0"]} />,
+    garden: () => <AtmosphereSVG />,
+    water: () => <GenericVisualSVG label="Reflection = darker mirror + horizontal drag" colors={["#87CEEB","#5a8aaa","#3a6a8a","#2a5070","#1a3a55"]} />,
+    monet: () => <GenericVisualSVG label="Side-by-side dabs — your eye does the mixing" colors={["#6a8a4a","#8aaa5a","#c8c040","#8a6aaa","#5070a0"]} />,
+    vangogh: () => <ImpastoSVG />,
+    realistic: () => <ValueScaleSVG />,
+    drawing: () => <GenericVisualSVG label="Drawing exercise — pencil, eye, and observation" colors={["#1e293b","#334155","#64748b","#94a3b8","#e2e8f0"]} />,
+  };
+  const render = visuals[type];
+  return render ? render() : null;
+}
+
+// ─── MAIN COMPONENT ──────────────────────────────────────────────
+
+function ArtDashboard() {
+  const [view, setView] = useState("quiz");
+  const [quizStep, setQuizStep] = useState(0);
+  const [quizAnswers, setQuizAnswers] = useState({});
+  const [selectedSession, setSelectedSession] = useState(null);
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [mediumFilter, setMediumFilter] = useState("all");
+  const [expandedSteps, setExpandedSteps] = useState(new Set());
+  const [allExpanded, setAllExpanded] = useState(false);
+  const [showBreakPrompt, setShowBreakPrompt] = useState(false);
+  const topRef = useRef(null);
+
+  const scrollTop = useCallback(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const quizProfile = useMemo(() => {
+    if (Object.keys(quizAnswers).length < 6) return null;
+    const gaps = [];
+    const skills = ["proportions", "values", "color", "composition"];
+    skills.forEach(s => { if (quizAnswers[s] <= 2) gaps.push(s); });
+    return {
+      gaps,
+      weakestMedium: quizAnswers.mediums,
+      preferredStyle: quizAnswers.style,
+    };
+  }, [quizAnswers]);
+
+  const CAT_ORDER = { foundation: 0, drawing: 1, medium: 2, subject: 3, style: 4, advanced: 5 };
+
+  const processedSessions = useMemo(() => {
+    let sessions = [...SESSIONS];
+    if (categoryFilter !== "all") sessions = sessions.filter(s => s.category === categoryFilter);
+    if (mediumFilter !== "all") {
+      sessions = sessions.filter(s => {
+        if (mediumFilter === "charcoal") return s.mediums.includes("charcoal") || s.mediums.includes("graphite");
+        return s.mediums.includes(mediumFilter);
+      });
+    }
+    if (quizProfile) {
+      sessions = sessions.map(s => {
+        let recommended = false;
+        let priority = 0;
+        if (s.skillAreas.some(a => quizProfile.gaps.includes(a))) { recommended = true; priority += 10; }
+        if (s.mediums.includes(quizProfile.weakestMedium)) { priority += 5; }
+        if (s.styleTag === quizProfile.preferredStyle) { recommended = true; priority += 3; }
+        return { ...s, recommended, priority };
+      });
+      sessions.sort((a, b) => {
+        if (b.priority !== a.priority) return b.priority - a.priority;
+        if (CAT_ORDER[a.category] !== CAT_ORDER[b.category]) return CAT_ORDER[a.category] - CAT_ORDER[b.category];
+        return a.difficulty - b.difficulty;
+      });
+    } else {
+      sessions = sessions.map(s => ({ ...s, recommended: false, priority: 0 }));
+      sessions.sort((a, b) => {
+        if (CAT_ORDER[a.category] !== CAT_ORDER[b.category]) return CAT_ORDER[a.category] - CAT_ORDER[b.category];
+        return a.difficulty - b.difficulty;
+      });
+    }
+    return sessions;
+  }, [categoryFilter, mediumFilter, quizProfile]);
+
+  function handleQuizAnswer(questionId, value) {
+    setQuizAnswers(prev => ({ ...prev, [questionId]: value }));
+  }
+
+  function goQuizNext() {
+    if (quizStep < QUIZ_QUESTIONS.length - 1) setQuizStep(quizStep + 1);
+    else { setView("dashboard"); scrollTop(); }
+  }
+
+  function goQuizBack() {
+    if (quizStep > 0) setQuizStep(quizStep - 1);
+  }
+
+  function toggleStep(i) {
+    setExpandedSteps(prev => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  }
+
+  function toggleAllSteps(stepsArr) {
+    const isAll = expandedSteps.size === stepsArr.length;
+    if (isAll) {
+      setExpandedSteps(new Set());
+      setAllExpanded(false);
+    } else {
+      setExpandedSteps(new Set(stepsArr.map((_, i) => i)));
+      setAllExpanded(true);
+    }
+  }
+
+  function openSession(s) {
+    setSelectedSession(s);
+    setView("session");
+    setExpandedSteps(new Set());
+    setAllExpanded(false);
+    setShowBreakPrompt(false);
+    window.scrollTo({ top: 0 });
+  }
+
+  function surpriseMe() {
+    const pool = processedSessions.length > 0 ? processedSessions : SESSIONS;
+    let pick = pool[Math.floor(Math.random() * pool.length)];
+    if (selectedSession && pool.length > 1) {
+      while (pick.id === selectedSession.id) pick = pool[Math.floor(Math.random() * pool.length)];
+    }
+    openSession(pick);
+  }
+
+  const boxStyle = "rounded-xl border";
+  const cs = { bg: "#f8fafc", bg2: "#f1f5f9", card: "#ffffff", border: "#e2e8f0", text: "#0f172a", muted: "#475569", faint: "#94a3b8", accent: "#6366f1", accentSoft: "rgba(99,102,241,0.07)", gold: "#f59e0b", green: "#10b981" };
+  const fontBase = { fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" };
+
+  // ─── QUIZ VIEW ──────────────────────────────────────────────
+  if (view === "quiz") {
+    const currentQ = QUIZ_QUESTIONS[quizStep];
+    const progress = ((quizStep + 1) / QUIZ_QUESTIONS.length) * 100;
+    const answered = quizAnswers[currentQ.id] !== undefined;
+
+    return (
+      <div ref={topRef} className="min-h-screen flex items-center justify-center p-4"
+        style={{ background: `linear-gradient(145deg, ${cs.bg} 0%, ${cs.bg2} 50%, #e2e8f0 100%)`, fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>
+        <div className="w-full max-w-lg">
+          <div className="text-center mb-8">
+            <div className="text-4xl mb-2" style={{ fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>✦</div>
+            <h1 className="text-2xl font-bold mb-1" style={{ color: cs.text, fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>Artist's Path</h1>
+            <p className="text-sm" style={{ color: cs.muted }}>Let's figure out where to start. No wrong answers.</p>
+          </div>
+
+          <div className="mb-6">
+            <div className="flex justify-between mb-1">
+              <span className="text-xs font-medium" style={{ color: cs.muted }}>{currentQ.title}</span>
+              <span className="text-xs" style={{ color: cs.faint }}>{quizStep + 1} / {QUIZ_QUESTIONS.length}</span>
+            </div>
+            <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "#e2e8f0" }}>
+              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${progress}%`, background: `linear-gradient(90deg, ${cs.accent}, #818cf8)` }} />
+            </div>
+          </div>
+
+          <div className={`${boxStyle} p-5 mb-4 shadow-sm`} style={{ background: cs.card, borderColor: cs.border }}>
+            <p className="text-base mb-4 leading-relaxed" style={{ color: cs.text }}>{currentQ.question}</p>
+            <div className="space-y-2">
+              {currentQ.options.map((opt, i) => {
+                const sel = quizAnswers[currentQ.id] === opt.value;
+                return (
+                  <button key={i} onClick={() => handleQuizAnswer(currentQ.id, opt.value)}
+                    className={`w-full text-left p-3 rounded-lg border-2 transition-all duration-150`}
+                    style={{
+                      borderColor: sel ? cs.accent : "#e2e8f0",
+                      background: sel ? "rgba(193,124,96,0.08)" : "white",
+                    }}>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0"
+                        style={{ borderColor: sel ? cs.accent : "#cbd5e1" }}>
+                        {sel && <div className="w-2 h-2 rounded-full" style={{ background: cs.accent }} />}
+                      </div>
+                      <span className="text-sm leading-snug" style={{ color: cs.text }}>{opt.label}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Nav buttons */}
+          <div className="flex items-center justify-between">
+            <button onClick={goQuizBack}
+              className="text-sm px-4 py-2 rounded-lg transition-colors"
+              style={{ color: cs.muted, background: cs.accentSoft, opacity: quizStep === 0 ? 0.3 : 1, pointerEvents: quizStep === 0 ? "none" : "auto" }}>
+              ← Back
+            </button>
+            <button onClick={() => { setView("dashboard"); window.scrollTo({ top: 0 }); }} className="text-xs underline" style={{ color: cs.faint }}>
+              Skip quiz
+            </button>
+            <button onClick={goQuizNext}
+              className="text-sm px-4 py-2 rounded-lg font-medium transition-all"
+              style={{ background: answered ? cs.accent : "#ccc", color: "white", opacity: answered ? 1 : 0.4, pointerEvents: answered ? "auto" : "none" }}>
+              {quizStep === QUIZ_QUESTIONS.length - 1 ? "See My Sessions →" : "Next →"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── SESSION DETAIL VIEW ──────────────────────────────────
+  if (view === "session" && selectedSession) {
+    const s = selectedSession;
+    const prereqSession = s.prereq ? SESSIONS.find(x => x.id === s.prereq) : null;
+
+    return (
+      <div ref={topRef} className="min-h-screen" style={{ background: `${cs.bg}`, fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>
+        <div className="sticky top-0 z-20 px-4 py-3 flex items-center gap-3 border-b"
+          style={{ background: "rgba(248,250,252,0.95)", backdropFilter: "blur(10px)", borderColor: cs.border }}>
+          <button onClick={() => { setView("dashboard"); scrollTop(); }}
+            className="text-sm font-medium px-3 py-1.5 rounded-lg" style={{ color: cs.muted, background: cs.accentSoft }}>
+            ← Back
+          </button>
+          <div className="flex-1" />
+          <span className="text-xs px-2 py-1 rounded-full" style={{ background: "#f1f5f9", color: cs.muted }}>~{s.timeEstimate} min</span>
+        </div>
+
+        <div className="max-w-2xl mx-auto px-4 py-6">
+          {/* Header */}
+          <div className="mb-5">
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {s.mediums.map(m => (
+                <span key={m} className={`text-xs px-2 py-0.5 rounded-full border ${getMediumColor(m)}`}>{m}</span>
+              ))}
+              <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: "#f1f5f9", color: cs.muted }}>{DIFFICULTY_LABELS[s.difficulty]}</span>
+            </div>
+            <h1 className="text-2xl font-bold mb-1" style={{ color: cs.text, fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>{s.title}</h1>
+            <p className="text-base italic" style={{ color: cs.muted }}>{s.subtitle}</p>
+          </div>
+
+          {/* Prereq */}
+          {prereqSession && (
+            <button onClick={() => openSession(prereqSession)}
+              className={`${boxStyle} w-full text-left p-3 mb-4`}
+              style={{ background: "rgba(99,102,241,0.04)", borderColor: "rgba(99,102,241,0.15)" }}>
+              <span className="text-xs" style={{ color: cs.accent }}>
+                💡 <strong>Suggested first:</strong> {prereqSession.title}
+                <span className="ml-1 underline">→ open</span>
+              </span>
+            </button>
+          )}
+
+          {/* Why it matters */}
+          <div className={`${boxStyle} p-4 mb-5`} style={{ background: cs.accentSoft, borderColor: "rgba(99,102,241,0.15)" }}>
+            <div className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: cs.accent }}>Why This Matters</div>
+            <p className="text-sm leading-relaxed" style={{ color: cs.text }}>{s.whyItMatters}</p>
+          </div>
+
+          {/* Visual */}
+          <div className="mb-5"><SessionVisual type={s.visualType} /></div>
+
+          {/* Steps */}
+          <div className="mb-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-bold uppercase tracking-wider" style={{ color: cs.muted }}>Steps</span>
+              <button onClick={() => toggleAllSteps(s.steps)}
+                className="text-xs px-2.5 py-1 rounded-full" style={{ background: cs.accentSoft, color: cs.muted }}>
+                {expandedSteps.size === s.steps.length ? "Collapse all" : "Expand all"}
+              </button>
+            </div>
+            <div className="space-y-2">
+              {s.steps.map((step, i) => {
+                const isExp = expandedSteps.has(i);
+                return (
+                  <button key={i} onClick={() => toggleStep(i)}
+                    className={`w-full text-left ${boxStyle} transition-all duration-150`}
+                    style={{ borderColor: isExp ? cs.accent : cs.border, background: isExp ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)" }}>
+                    <div className="flex items-start gap-3 p-3">
+                      <div className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mt-0.5"
+                        style={{ background: isExp ? cs.accent : "#f1f5f9", color: isExp ? "white" : cs.muted }}>
+                        {i + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-sm leading-relaxed ${isExp ? "" : "truncate"}`} style={{ color: isExp ? cs.text : cs.muted }}>{step}</p>
+                      </div>
+                      <span className="flex-shrink-0 text-xs mt-1" style={{ color: cs.faint }}>{isExp ? "▼" : "▶"}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Good enough */}
+          <div className={`${boxStyle} p-4 mb-3`} style={{ background: "rgba(16,185,129,0.06)", borderColor: "rgba(16,185,129,0.2)" }}>
+            <div className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: cs.green }}>✓ Good Enough Checkpoint</div>
+            <p className="text-sm leading-relaxed" style={{ color: cs.text }}>{s.goodEnough}</p>
+          </div>
+
+          {/* Permission slip */}
+          <div className={`${boxStyle} p-4 mb-5`} style={{ background: "rgba(245,158,11,0.06)", borderColor: "rgba(245,158,11,0.2)" }}>
+            <div className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: "#d97706" }}>★ Permission Slip</div>
+            <p className="text-sm leading-relaxed italic" style={{ color: cs.text }}>{s.permissionSlip}</p>
+          </div>
+
+          {/* Timer + break + navigation */}
+          <div className="text-center space-y-3 pb-8">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs"
+              style={{ background: "#f1f5f9", color: cs.muted }}>
+              ⏱ Set a timer: {s.timeEstimate} min — then stop, even if unfinished
+            </div>
+            <div>
+              <button onClick={() => setShowBreakPrompt(!showBreakPrompt)}
+                className="text-xs underline" style={{ color: cs.faint }}>Feeling frustrated?</button>
+              {showBreakPrompt && (
+                <div className={`${boxStyle} mt-3 p-4 text-left mx-auto max-w-sm`}
+                  style={{ background: cs.card, borderColor: cs.border }}>
+                  <p className="text-sm mb-2" style={{ color: cs.text }}>
+                    <strong>That's normal.</strong> Pick one:
+                  </p>
+                  <div className="space-y-1.5">
+                    <button onClick={() => { setView("dashboard"); window.scrollTo({ top: 0 }); }}
+                      className="w-full text-left text-xs p-2 rounded-lg" style={{ color: cs.muted, background: cs.accentSoft }}>
+                      🔄 <strong>Switch sessions</strong> — do something totally different
+                    </button>
+                    <div className="text-xs p-2 rounded-lg" style={{ color: cs.muted, background: cs.accentSoft }}>
+                      ⏸ <strong>Walk away for 15 min</strong> — fresh eyes change everything
+                    </div>
+                    <div className="text-xs p-2 rounded-lg" style={{ color: cs.muted, background: cs.accentSoft }}>
+                      📷 <strong>Photo what you have</strong> — you did work today, even if it's not done
+                    </div>
+                    <div className="text-xs p-2 rounded-lg" style={{ color: cs.muted, background: cs.accentSoft }}>
+                      🗑 <strong>Scrap it, start over</strong> — professionals do this constantly
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Session navigation */}
+            <div className="flex gap-2 justify-center pt-4">
+              <button onClick={() => { setView("dashboard"); window.scrollTo({ top: 0 }); }}
+                className={`${boxStyle} px-4 py-2.5 text-xs font-medium`}
+                style={{ background: "rgba(255,255,255,0.6)", borderColor: cs.border, color: cs.muted }}>
+                ← All sessions
+              </button>
+              <button onClick={surpriseMe}
+                className={`${boxStyle} px-4 py-2.5 text-xs font-medium`}
+                style={{ background: cs.accentSoft, borderColor: "rgba(99,102,241,0.15)", color: cs.accent }}>
+                🎲 Random session
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── DASHBOARD VIEW ──────────────────────────────────────
+  return (
+    <div ref={topRef} className="min-h-screen pb-20" style={{ background: `${cs.bg}`, fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>
+      <div className="px-4 pt-6 pb-4 text-center">
+        <h1 className="text-2xl font-bold mb-0.5" style={{ color: cs.text, fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>✦ Artist's Path</h1>
+        <p className="text-xs" style={{ color: cs.faint }}>Landscapes · Foliage · Florals</p>
+      </div>
+
+      {/* Quiz results */}
+      {quizProfile && (
+        <div className={`mx-4 mb-4 ${boxStyle} p-4`} style={{ background: cs.card, borderColor: cs.border }}>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: cs.muted }}>Your Focus Areas</span>
+            <button onClick={() => { setView("quiz"); setQuizStep(0); setQuizAnswers({}); }}
+              className="text-xs underline" style={{ color: cs.faint }}>Retake quiz</button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {quizProfile.gaps.length > 0 ? quizProfile.gaps.map(g => (
+              <span key={g} className="text-xs px-2.5 py-1 rounded-full font-medium"
+                style={{ background: cs.accentSoft, color: cs.accent }}>{SKILL_LABELS[g]}</span>
+            )) : <span className="text-xs" style={{ color: cs.muted }}>No major gaps — explore freely!</span>}
+            {quizProfile.weakestMedium && (
+              <span className="text-xs px-2.5 py-1 rounded-full font-medium"
+                style={{ background: cs.accentSoft, color: cs.accent }}>
+                Practice: {quizProfile.weakestMedium}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      {!quizProfile && (
+        <div className="mx-4 mb-4">
+          <button onClick={() => { setView("quiz"); setQuizStep(0); setQuizAnswers({}); }}
+            className={`w-full ${boxStyle} p-3.5 text-sm font-medium text-center transition-all`}
+            style={{ background: cs.accentSoft, borderColor: "rgba(99,102,241,0.15)", color: cs.accent }}>
+            📋 Take the skill quiz for personalized recommendations
+          </button>
+        </div>
+      )}
+
+      {/* Surprise me */}
+      <div className="px-4 mb-3">
+        <button onClick={surpriseMe}
+          className={`w-full ${boxStyle} p-3 text-sm font-medium text-center transition-all`}
+          style={{ background: cs.accentSoft, borderColor: "rgba(99,102,241,0.15)", color: cs.accent }}>
+          🎲 Surprise me — pick a random session
+        </button>
+      </div>
+
+      {/* Category tabs */}
+      <div className="px-4 mb-3 overflow-x-auto">
+        <div className="flex gap-1.5 min-w-max">
+          {CATEGORIES.map(cat => (
+            <button key={cat.id} onClick={() => setCategoryFilter(cat.id)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap"
+              style={{
+                background: categoryFilter === cat.id ? cs.text : "rgba(255,255,255,0.5)",
+                color: categoryFilter === cat.id ? cs.bg : cs.muted,
+              }}>
+              <span>{cat.icon}</span>{cat.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Medium filter */}
+      <div className="px-4 mb-4 overflow-x-auto">
+        <div className="flex gap-1.5 min-w-max">
+          {MEDIUM_FILTERS.map(m => (
+            <button key={m.id} onClick={() => setMediumFilter(m.id)}
+              className="px-2.5 py-1 rounded-full text-xs transition-all whitespace-nowrap border"
+              style={{
+                borderColor: mediumFilter === m.id ? cs.accent : "transparent",
+                background: mediumFilter === m.id ? cs.accentSoft : "transparent",
+                color: mediumFilter === m.id ? cs.accent : cs.faint,
+              }}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Session count */}
+      <div className="px-4 mb-3">
+        <span className="text-xs" style={{ color: cs.faint }}>
+          {processedSessions.length} session{processedSessions.length !== 1 ? "s" : ""}
+          {quizProfile && processedSessions.filter(s => s.recommended).length > 0 && (
+            <span style={{ color: cs.accent }}> · {processedSessions.filter(s => s.recommended).length} recommended</span>
+          )}
+        </span>
+      </div>
+
+      {/* Empty state */}
+      {processedSessions.length === 0 && (
+        <div className="px-4 py-12 text-center">
+          <p className="text-sm mb-3" style={{ color: cs.muted }}>No sessions match those filters.</p>
+          <button onClick={() => { setCategoryFilter("all"); setMediumFilter("all"); }}
+            className="text-sm underline" style={{ color: cs.accent }}>Clear filters</button>
+        </div>
+      )}
+
+      {/* Session cards */}
+      <div className="px-4 space-y-3">
+        {processedSessions.map(s => (
+          <button key={s.id} onClick={() => openSession(s)}
+            className={`w-full text-left ${boxStyle} transition-all duration-150 overflow-hidden shadow-sm`}
+            style={{ borderColor: cs.border, background: cs.card }}>
+            {s.recommended && (
+              <div className="px-4 py-1.5 text-xs font-medium"
+                style={{ background: `linear-gradient(90deg, rgba(99,102,241,0.06), rgba(129,140,248,0.06))`, color: cs.accent }}>
+                ★ Recommended for you
+              </div>
+            )}
+            <div className="p-4">
+              <div className="flex items-start justify-between gap-3 mb-2">
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-sm font-bold mb-0.5" style={{ color: cs.text }}>{s.title}</h3>
+                  <p className="text-xs" style={{ color: cs.muted }}>{s.subtitle}</p>
+                </div>
+                <span className="flex-shrink-0 text-xs px-2 py-0.5 rounded-full" style={{ background: "#f1f5f9", color: cs.muted }}>
+                  ~{s.timeEstimate}m
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {s.mediums.map(m => (
+                  <span key={m} className={`text-xs px-2 py-0.5 rounded-full border ${getMediumColor(m)}`}>{m}</span>
+                ))}
+                <span className="text-xs" style={{ color: cs.faint }}>· {DIFFICULTY_LABELS[s.difficulty]}</span>
+              </div>
+              {/* Skill areas */}
+              <div className="flex gap-1 mt-2">
+                {s.skillAreas.map(a => (
+                  <span key={a} className="text-xs px-1.5 py-0.5 rounded" style={{ background: "#f1f5f9", color: cs.faint }}>
+                    {SKILL_LABELS[a] || a}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Floating reminder */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+        <div className="px-4 py-2 rounded-full text-xs shadow-lg border"
+          style={{ background: "rgba(15,23,42,0.92)", color: "#f8fafc", borderColor: "rgba(255,255,255,0.1)" }}>
+          Done is better than perfect. Always. ✦
+        </div>
+      </div>
+    </div>
+  );
+}
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(ArtDashboard));
+  </script>
+</body>
+</html>
